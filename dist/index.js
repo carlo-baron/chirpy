@@ -1,2 +1,23 @@
-console.log("Hello, World!");
-export {};
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = __importDefault(require("express"));
+const readiness_js_1 = require("./api/readiness.js");
+const logResponse_js_1 = require("./middlewares/logResponse.js");
+const metrics_js_1 = require("./api/metrics.js");
+const metricIncrement_js_1 = require("./middlewares/metricIncrement.js");
+const validateChirp_js_1 = require("./api/validateChirp.js");
+const errorHandler_js_1 = require("./middlewares/errorHandler.js");
+const app = (0, express_1.default)();
+app.use(express_1.default.json());
+app.use(logResponse_js_1.middlewareLogResponse);
+app.use('/app', metricIncrement_js_1.middlewareMetricsInc);
+app.use("/app", express_1.default.static("./src/app"));
+app.get("/api/healthz", readiness_js_1.handlerReadiness);
+app.get("/admin/metrics", metrics_js_1.handlerMetrics);
+app.post("/admin/reset", metrics_js_1.handlerResetMetrics);
+app.post("/api/validate_chirp", validateChirp_js_1.handlerValidateChirp);
+app.use(errorHandler_js_1.errorHandler);
+app.listen(8080);

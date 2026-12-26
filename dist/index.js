@@ -1,23 +1,46 @@
-"use strict";
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-const express_1 = __importDefault(require("express"));
-const readiness_js_1 = require("./api/readiness.js");
-const logResponse_js_1 = require("./middlewares/logResponse.js");
-const metrics_js_1 = require("./api/metrics.js");
-const metricIncrement_js_1 = require("./middlewares/metricIncrement.js");
-const validateChirp_js_1 = require("./api/validateChirp.js");
-const errorHandler_js_1 = require("./middlewares/errorHandler.js");
-const app = (0, express_1.default)();
-app.use(express_1.default.json());
-app.use(logResponse_js_1.middlewareLogResponse);
-app.use('/app', metricIncrement_js_1.middlewareMetricsInc);
-app.use("/app", express_1.default.static("./src/app"));
-app.get("/api/healthz", readiness_js_1.handlerReadiness);
-app.get("/admin/metrics", metrics_js_1.handlerMetrics);
-app.post("/admin/reset", metrics_js_1.handlerResetMetrics);
-app.post("/api/validate_chirp", validateChirp_js_1.handlerValidateChirp);
-app.use(errorHandler_js_1.errorHandler);
-app.listen(8080);
+import express from "express";
+import postgres from "postgres";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { handlerReadiness } from "./api/readiness.js";
+import { handlerMetrics } from "./api/metrics.js";
+import { handlerReset } from "./api/reset.js";
+import { errorMiddleWare, middlewareLogResponse, middlewareMetricsInc, } from "./api/middleware.js";
+import { handlerChirpsCreate, handlerChirpsGet, handlerChirpsRetrieve, } from "./api/chirps.js";
+import { config } from "./config.js";
+import { handlerUsersCreate } from "./api/users.js";
+import { handlerLogin } from "./api/auth.js";
+const migrationClient = postgres(config.db.url, { max: 1 });
+await migrate(drizzle(migrationClient), config.db.migrationConfig);
+const app = express();
+app.use(middlewareLogResponse);
+app.use(express.json());
+app.use("/app", middlewareMetricsInc, express.static("./src/app"));
+app.get("/api/healthz", (req, res, next) => {
+    Promise.resolve(handlerReadiness(req, res)).catch(next);
+});
+app.get("/admin/metrics", (req, res, next) => {
+    Promise.resolve(handlerMetrics(req, res)).catch(next);
+});
+app.post("/admin/reset", (req, res, next) => {
+    Promise.resolve(handlerReset(req, res)).catch(next);
+});
+app.post("/api/login", (req, res, next) => {
+    Promise.resolve(handlerLogin(req, res)).catch(next);
+});
+app.post("/api/users", (req, res, next) => {
+    Promise.resolve(handlerUsersCreate(req, res)).catch(next);
+});
+app.post("/api/chirps", (req, res, next) => {
+    Promise.resolve(handlerChirpsCreate(req, res)).catch(next);
+});
+app.get("/api/chirps", (req, res, next) => {
+    Promise.resolve(handlerChirpsRetrieve(req, res)).catch(next);
+});
+app.get("/api/chirps/:chirpId", (req, res, next) => {
+    Promise.resolve(handlerChirpsGet(req, res)).catch(next);
+});
+app.use(errorMiddleWare);
+app.listen(config.api.port, () => {
+    console.log(`Server is running at http://localhost:${config.api.port}`);
+});

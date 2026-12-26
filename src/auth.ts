@@ -1,3 +1,4 @@
+import crypto from "crypto"
 import argon2 from "argon2";
 import jwt, { JwtPayload } from "jsonwebtoken";
 import { BadRequestError, UserNotAuthenticatedError } from "./api/errors.js";
@@ -66,4 +67,8 @@ export function getBearerToken(req: Request){
 	const token = extractBearerToken(authorizationHeader);
 
 	return token;
+}
+
+export function makeRefreshToken(){
+	return crypto.randomBytes(256).toString("hex")
 }

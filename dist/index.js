@@ -6,10 +6,11 @@ import { handlerReadiness } from "./api/readiness.js";
 import { handlerMetrics } from "./api/metrics.js";
 import { handlerReset } from "./api/reset.js";
 import { errorMiddleWare, middlewareLogResponse, middlewareMetricsInc, } from "./api/middleware.js";
-import { handlerChirpsCreate, handlerChirpsGet, handlerChirpsRetrieve, } from "./api/chirps.js";
+import { handlerChirpsCreate, handlerChirpsGet, handlerChirpsRetrieve, handlerDeleteChirp, } from "./api/chirps.js";
 import { config } from "./config.js";
-import { handlerUsersCreate } from "./api/users.js";
-import { handlerLogin } from "./api/auth.js";
+import { handlerUpdateUser, handlerUsersCreate } from "./api/users.js";
+import { handlerLogin, handlerRefresh, handlerRevoke } from "./api/auth.js";
+import { webhookPolka } from "./api/webhooks.js";
 const migrationClient = postgres(config.db.url, { max: 1 });
 await migrate(drizzle(migrationClient), config.db.migrationConfig);
 const app = express();
@@ -28,9 +29,12 @@ app.post("/admin/reset", (req, res, next) => {
 app.post("/api/login", (req, res, next) => {
     Promise.resolve(handlerLogin(req, res)).catch(next);
 });
+app.post("/api/refresh", handlerRefresh);
+app.post("/api/revoke", handlerRevoke);
 app.post("/api/users", (req, res, next) => {
     Promise.resolve(handlerUsersCreate(req, res)).catch(next);
 });
+app.put("/api/users", handlerUpdateUser);
 app.post("/api/chirps", (req, res, next) => {
     Promise.resolve(handlerChirpsCreate(req, res)).catch(next);
 });
@@ -40,6 +44,8 @@ app.get("/api/chirps", (req, res, next) => {
 app.get("/api/chirps/:chirpId", (req, res, next) => {
     Promise.resolve(handlerChirpsGet(req, res)).catch(next);
 });
+app.delete("/api/chirps/:chirpId", handlerDeleteChirp);
+app.post("/api/polka/webhooks", webhookPolka);
 app.use(errorMiddleWare);
 app.listen(config.api.port, () => {
     console.log(`Server is running at http://localhost:${config.api.port}`);

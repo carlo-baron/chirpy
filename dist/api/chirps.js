@@ -1,6 +1,6 @@
 import { respondWithJSON } from "./json.js";
-import { createChirp, getChirp, getChirps } from "../db/queries/chirps.js";
-import { BadRequestError, NotFoundError } from "./errors.js";
+import { createChirp, deleteChirp, getChirp, getChirps } from "../db/queries/chirps.js";
+import { BadRequestError, NotFoundError, UserForbiddenError, UserNotAuthenticatedError } from "./errors.js";
 import { getBearerToken, validateJWT } from "../auth.js";
 import { config } from "../config.js";
 export async function handlerChirpsCreate(req, res) {
@@ -31,13 +31,24 @@ function getCleanedBody(body, badWords) {
     const cleaned = words.join(" ");
     return cleaned;
 }
-export async function handlerChirpsRetrieve(_, res) {
-    const chirps = await getChirps();
+export async function handlerChirpsRetrieve(req, res) {
+    let authorId = "";
+    const authorIdQuery = req.query.authorId;
+    if (typeof authorIdQuery === "string")
+        authorId = authorIdQuery;
+    let sort = "asc";
+    const sortQuery = req.query.sort;
+    if (typeof sortQuery === "string") {
+        if (sortQuery === "asc" || sortQuery === "desc") {
+            sort = sortQuery;
+        }
+    }
+    const chirps = await getChirps(authorId, sort);
     respondWithJSON(res, 200, chirps);
 }
 export async function handlerChirpsGet(req, res) {
     const { chirpId } = req.params;
-    if (typeof chirpId !== "string") {
+    if (typeof chirpId !== "string" || chirpId.length === 0) {
         throw new BadRequestError("Invalid chirp ID");
     }
     const chirp = await getChirp(chirpId);
@@ -45,4 +56,24 @@ export async function handlerChirpsGet(req, res) {
         throw new NotFoundError(`Chirp with chirpId: ${chirpId} not found`);
     }
     respondWithJSON(res, 200, chirp);
+}
+export async function handlerDeleteChirp(req, res) {
+    const token = getBearerToken(req);
+    if (!token) {
+        throw new UserNotAuthenticatedError("Bearer token required");
+    }
+    const userId = validateJWT(token, config.secret);
+    const { chirpId } = req.params;
+    if (typeof chirpId !== "string") {
+        throw new BadRequestError("Invalid chirp ID");
+    }
+    const chirp = await getChirp(chirpId);
+    if (!chirp) {
+        throw new NotFoundError("Chirp not found");
+    }
+    if (chirp.userId !== userId) {
+        throw new UserForbiddenError("User is not allowed to delete this chirp");
+    }
+    await deleteChirp(chirpId);
+    return res.status(204).end();
 }

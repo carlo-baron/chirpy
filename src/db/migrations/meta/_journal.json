@@ -29,6 +29,27 @@
       "when": 1798267534335,
       "tag": "0003_long_pixie",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798281757453,
+      "tag": "0004_narrow_toad_men",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798281874319,
+      "tag": "0005_lazy_catseye",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798282557258,
+      "tag": "0006_cool_wolverine",
+      "breakpoints": true
     }
   ]
 }

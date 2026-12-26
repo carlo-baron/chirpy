@@ -62,7 +62,7 @@ export function extractBearerToken(authorization: string | undefined): string{
 export function getBearerToken(req: Request){
 	const authorizationHeader = req.get("Authorization");
 
-	if(!authorizationHeader) throw new UserNotAuthenticatedError("Bearer token is required");
+	if(!authorizationHeader) throw new UserNotAuthenticatedError("Authorization header is required");
 
 	const token = extractBearerToken(authorizationHeader);
 
@@ -71,4 +71,28 @@ export function getBearerToken(req: Request){
 
 export function makeRefreshToken(){
 	return crypto.randomBytes(256).toString("hex")
+}
+
+export function getAPIKey(req: Request){
+	const authorizationHeader = req.get("Authorization");
+
+	if(!authorizationHeader) throw new UserNotAuthenticatedError("Authorization header is required");
+
+	const token = extractApiKey(authorizationHeader);
+
+	return token;
+}
+
+export function extractApiKey(authorization: string | undefined): string{
+	if(authorization == null){
+		throw new BadRequestError("Empty authorization header");
+	}
+
+	const split = authorization.split(" ");
+
+	if(split[0] !== "ApiKey"){
+		throw new BadRequestError("Invalid Api key");
+	}
+
+	return split[1];
 }

@@ -1,9 +1,9 @@
 import { getUserByEmail } from "../db/queries/users.js";
-import { checkPasswordHash, makeJWT, makeRefreshToken } from "../auth.js";
+import { checkPasswordHash, getBearerToken, makeJWT, makeRefreshToken } from "../auth.js";
 import { respondWithJSON } from "./json.js";
 import { UserNotAuthenticatedError } from "./errors.js";
 import { config } from "../config.js";
-import { createRefreshToken } from "../db/queries/refreshToken.js";
+import { createRefreshToken, getRefreshToken, revokeRefreshToken } from "../db/queries/refreshToken.js";
 function parseJWTExpiration(expiration) {
     const defaultExpiration = 60 * 60;
     if (!expiration)
@@ -38,7 +38,31 @@ export async function handlerLogin(req, res) {
         email: user.email,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
+        isChirpyRed: user.isChirpyRed,
         token: accessToken,
-        refreshToken: refreshToken
+        refreshToken
     });
+}
+export async function handlerRefresh(req, res) {
+    const token = getBearerToken(req);
+    if (!token) {
+        throw new UserNotAuthenticatedError("Bearer token required");
+    }
+    const refreshToken = await getRefreshToken(token);
+    if (!refreshToken) {
+        throw new UserNotAuthenticatedError("Refresh token not found");
+    }
+    if (refreshToken.expiresAt < new Date() || refreshToken.revokedAt != null) {
+        throw new UserNotAuthenticatedError("The refresh token is already expired");
+    }
+    const accessToken = makeJWT(refreshToken.userId, 60 * 60, config.secret);
+    return res.status(200).json({ token: accessToken });
+}
+export async function handlerRevoke(req, res) {
+    const token = getBearerToken(req);
+    if (!token) {
+        throw new UserNotAuthenticatedError("Bearer token required");
+    }
+    await revokeRefreshToken(token);
+    return res.status(204).end();
 }
